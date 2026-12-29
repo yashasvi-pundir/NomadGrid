@@ -1,4 +1,4 @@
-let currentThreadId = localStorage.getItem("travel_thread_id") || null;
+let currentThreadId = localStorage.getItem("nomadgrid_thread_id") || null;
 let latestAnswerMarkdown = "";
 
 function setPrompt(text) {
@@ -83,14 +83,24 @@ async function sendMessage() {
             })
         });
 
-        const data = await response.json();
+        const rawText = await response.text();
+        let data;
+        try {
+            data = JSON.parse(rawText);
+        } catch {
+            throw new Error(
+                response.ok
+                    ? "Received an unexpected response from the server."
+                    : `Server error (${response.status}). If the app was sleeping, wait a moment and try again.`
+            );
+        }
 
         if (!response.ok || !data.success) {
             throw new Error(data.error || "Something went wrong.");
         }
 
         currentThreadId = data.thread_id;
-        localStorage.setItem("travel_thread_id", currentThreadId);
+        localStorage.setItem("nomadgrid_thread_id", currentThreadId);
 
         showResult(data.answer, data.thread_id);
 
@@ -141,7 +151,7 @@ function downloadPDF() {
 
     const options = {
         margin: 0.5,
-        filename: "ai-travel-plan.pdf",
+        filename: "nomadgrid-travel-plan.pdf",
         image: {
             type: "jpeg",
             quality: 0.98
