@@ -22,7 +22,7 @@ from langchain_core.messages import (
     AIMessage,
     SystemMessage,
 )
-from langchain_groq import ChatGroq
+from langchain_google_genai import ChatGoogleGenerativeAI
 from tools.tavily_tool import tavily_search
 from tools.flight_tool import search_flights
 
@@ -44,18 +44,26 @@ def get_database_url():
     return database_url
 
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-if not GROQ_API_KEY:
-    raise ValueError("GROQ_API_KEY is missing. Please add it to your .env file.")
+def get_text(message: AnyMessage) -> str:
+    if isinstance(message.content, list):
+        return message.text
+    return str(message.content)
+
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+if not GEMINI_API_KEY:
+    raise ValueError(
+        "GEMINI_API_KEY is missing. Please add it to your .env file."
+    )
 
 
 # =========================
 # LLM
 # =========================
 
-llm = ChatGroq(
-    model="llama-3.3-70b-versatile",
-    api_key=GROQ_API_KEY
+llm = ChatGoogleGenerativeAI(
+    model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+    api_key=GEMINI_API_KEY,
 )
 
 
@@ -130,10 +138,11 @@ Make the itinerary practical, budget-aware, and easy to follow.
         SystemMessage(content="You are an expert travel planner."),
         HumanMessage(content=prompt)
     ])
+    itinerary_text = get_text(response)
 
     return {
-        "itinerary": response.content,
-        "messages": [response],
+        "itinerary": itinerary_text,
+        "messages": [AIMessage(content=itinerary_text)],
         "llm_calls": state.get("llm_calls", 0) + 1
     }
 
@@ -174,12 +183,13 @@ Important:
 """
 
     response = llm.invoke([
-        SystemMessage(content="You are a professional AI travel booking assistant."),
+        SystemMessage(content="You are NomadGrid, a professional AI travel booking assistant."),
         HumanMessage(content=final_prompt)
     ])
+    final_text = get_text(response)
 
     return {
-        "messages": [response],
+        "messages": [AIMessage(content=final_text)],
         "llm_calls": state.get("llm_calls", 0) + 1
     }
 
@@ -247,7 +257,7 @@ def run_travel_agent(user_input: str, thread_id: str | None = None):
         config=config
     )
 
-    final_answer = result["messages"][-1].content
+    final_answer = get_text(result["messages"][-1])
 
     return {
         "thread_id": thread_id,
